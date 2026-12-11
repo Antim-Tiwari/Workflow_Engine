@@ -8,7 +8,7 @@ interface SchedulesViewProps {
 
 export function SchedulesView({ schedules, onDelete }: SchedulesViewProps) {
   return (
-    <div className="h-full overflow-y-auto bg-[#0b0f17] p-6">
+    <div className="h-full overflow-y-auto bg-[#0b0f17] p-3 sm:p-6">
       <div className="mx-auto max-w-3xl space-y-4">
         <div className="flex items-center gap-2">
           <CalendarClock className="h-4 w-4 text-indigo-400" />
@@ -28,7 +28,7 @@ export function SchedulesView({ schedules, onDelete }: SchedulesViewProps) {
             {schedules.map((sch) => (
               <div
                 key={sch.id}
-                className="flex items-center justify-between rounded-xl border border-slate-800 bg-[#111827] p-4"
+                className="flex flex-col gap-3 rounded-xl border border-slate-800 bg-[#111827] p-4 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div>
                   <div className="flex items-center gap-2">

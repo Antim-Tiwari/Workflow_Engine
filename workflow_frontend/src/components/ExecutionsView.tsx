@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  ArrowLeft,
   Ban,
   CheckCircle2,
   ChevronDown,
@@ -244,6 +245,7 @@ export function ExecutionsView({
   const [selectedStepExecId, setSelectedStepExecId] = useState<number | null>(
     null,
   );
+  const [mobileShowDetail, setMobileShowDetail] = useState(false);
 
   // Auto-select the first step whenever the selected execution changes
   useEffect(() => {
@@ -267,9 +269,13 @@ export function ExecutionsView({
     null;
 
   return (
-    <div className="flex h-full overflow-hidden bg-[#0b0f17]">
+    <div className="flex h-full flex-col overflow-hidden bg-[#0b0f17] md:flex-row">
       {/* Left execution list */}
-      <div className="flex w-80 shrink-0 flex-col border-r border-slate-800 bg-[#111827]">
+      <div
+        className={`${
+          mobileShowDetail ? 'hidden md:flex' : 'flex'
+        } h-full w-full shrink-0 flex-col border-r border-slate-800 bg-[#111827] md:w-80`}
+      >
         <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
           <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
             Executions ({executions.length})
@@ -295,7 +301,10 @@ export function ExecutionsView({
               return (
                 <button
                   key={ex.id}
-                  onClick={() => onSelectExecution(ex.id)}
+                  onClick={() => {
+                    setMobileShowDetail(true);
+                    onSelectExecution(ex.id);
+                  }}
                   className={`flex w-full flex-col gap-1.5 px-4 py-3 text-left transition ${
                     isSelected
                       ? 'bg-[#1e293b] border-l-2 border-l-indigo-500'
@@ -324,7 +333,18 @@ export function ExecutionsView({
       </div>
 
       {/* Right execution detail */}
-      <div className="flex-1 overflow-y-auto p-6">
+      <div
+        className={`${
+          mobileShowDetail ? 'flex' : 'hidden md:flex'
+        } flex-1 flex-col overflow-y-auto p-3 sm:p-6`}
+      >
+        <button
+          onClick={() => setMobileShowDetail(false)}
+          className="mb-3 flex w-fit items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800/80 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 md:hidden"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          All Executions
+        </button>
         {!selectedExecution ? (
           <div className="flex h-full items-center justify-center text-sm text-slate-500">
             Select an execution to inspect step results and attempts.

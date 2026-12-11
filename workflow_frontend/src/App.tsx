@@ -18,12 +18,14 @@ import {
   Globe,
   LayoutGrid,
   Mail,
+  Menu,
   MessageSquare,
   GitBranch,
   Play,
   Plus,
   Save,
   Workflow as WorkflowIcon,
+  X,
 } from 'lucide-react';
 import { workflowApi } from './api/client';
 import {
@@ -132,6 +134,7 @@ export default function App() {
   const [draftDescription, setDraftDescription] = useState('');
   const [draftSteps, setDraftSteps] = useState<WorkflowStep[]>([]);
   const [isDirty, setIsDirty] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('editor');
   const [selectedStepOrder, setSelectedStepOrder] = useState<number | null>(
@@ -527,9 +530,21 @@ export default function App() {
   const currentWorkflow = workflows.find((w) => w.id === selectedWorkflowId);
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#0b0f17] text-slate-100">
+    <div className="flex h-dvh w-full overflow-hidden bg-[#0b0f17] text-slate-100">
+      {/* Mobile sidebar backdrop */}
+      {mobileSidebarOpen && (
+        <div
+          onClick={() => setMobileSidebarOpen(false)}
+          className="fixed inset-0 z-30 bg-black/60 backdrop-blur-xs md:hidden"
+        />
+      )}
+
       {/* Left Sidebar */}
-      <aside className="flex w-64 shrink-0 flex-col border-r border-slate-800 bg-[#111827]">
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col border-r border-slate-800 bg-[#111827] transition-transform duration-200 md:static md:translate-x-0 ${
+          mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
         <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3.5">
           <div className="flex items-center gap-2.5">
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-500/20 text-indigo-400 ring-1 ring-indigo-500/30">
@@ -544,13 +559,25 @@ export default function App() {
               </span>
             </div>
           </div>
-          <button
-            onClick={handleNewWorkflow}
-            title="New Pipeline"
-            className="rounded-md border border-slate-700 bg-slate-800/80 p-1.5 text-slate-300 hover:border-indigo-500/60 hover:text-white"
-          >
-            <Plus className="h-3.5 w-3.5" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => {
+                handleNewWorkflow();
+                setMobileSidebarOpen(false);
+              }}
+              title="New Pipeline"
+              className="rounded-md border border-slate-700 bg-slate-800/80 p-1.5 text-slate-300 hover:border-indigo-500/60 hover:text-white"
+            >
+              <Plus className="h-3.5 w-3.5" />
+            </button>
+            <button
+              onClick={() => setMobileSidebarOpen(false)}
+              title="Close sidebar"
+              className="rounded-md p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-200 md:hidden"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         <div className="px-4 pt-3.5 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
@@ -563,7 +590,10 @@ export default function App() {
             return (
               <button
                 key={wf.id}
-                onClick={() => loadWorkflow(wf)}
+                onClick={() => {
+                  loadWorkflow(wf);
+                  setMobileSidebarOpen(false);
+                }}
                 className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition ${
                   active
                     ? 'bg-indigo-500/15 text-indigo-200 font-medium ring-1 ring-indigo-500/30'
@@ -581,10 +611,17 @@ export default function App() {
       </aside>
 
       {/* Main Content */}
-      <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Top Header */}
-        <header className="flex h-14 shrink-0 items-center justify-between border-b border-slate-800 bg-[#111827] px-4">
-          <div className="flex items-center gap-3">
+        <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-[#111827] px-3 py-2 md:h-14 md:flex-nowrap md:px-4 md:py-0">
+          <div className="flex min-w-0 flex-1 items-center gap-2 md:flex-initial md:gap-3">
+            <button
+              onClick={() => setMobileSidebarOpen(true)}
+              title="Open pipelines"
+              className="shrink-0 rounded-md border border-slate-700 bg-slate-800/80 p-1.5 text-slate-300 hover:text-white md:hidden"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
             <input
               type="text"
               value={draftName}
@@ -592,23 +629,23 @@ export default function App() {
                 setDraftName(e.target.value);
                 setIsDirty(true);
               }}
-              className="rounded-md border border-transparent bg-transparent px-2 py-1 text-sm font-semibold text-slate-100 hover:border-slate-700 focus:border-indigo-500 focus:bg-[#0b0f17] focus:outline-none"
+              className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-2 py-1 text-sm font-semibold text-slate-100 hover:border-slate-700 focus:border-indigo-500 focus:bg-[#0b0f17] focus:outline-none md:w-48 md:flex-initial lg:w-64"
             />
             {currentWorkflow?.version && (
-              <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-400">
+              <span className="shrink-0 rounded bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-400">
                 v{currentWorkflow.version}
               </span>
             )}
           </div>
 
           {/* Center Editor / Executions / Schedules tabs */}
-          <div className="flex items-center rounded-lg border border-slate-800 bg-[#0b0f17] p-0.5 text-xs">
+          <div className="order-3 flex w-full items-center justify-center rounded-lg border border-slate-800 bg-[#0b0f17] p-0.5 text-xs md:order-2 md:w-auto">
             {(['editor', 'executions', 'schedules'] as ActiveTab[]).map(
               (tab) => (
                 <button
                   key={tab}
                   onClick={() => setActiveTab(tab)}
-                  className={`rounded-md px-3.5 py-1 font-medium capitalize transition ${
+                  className={`flex-1 rounded-md px-3 py-1 font-medium capitalize transition md:flex-initial md:px-3.5 ${
                     activeTab === tab
                       ? 'bg-indigo-600/20 text-indigo-300 ring-1 ring-indigo-500/30'
                       : 'text-slate-400 hover:text-slate-200'
@@ -622,24 +659,26 @@ export default function App() {
 
           {/* Right Save & Run buttons (hidden on Executions tab) */}
           {activeTab !== 'executions' && (
-            <div className="flex items-center gap-2.5">
+            <div className="order-2 flex shrink-0 items-center gap-1.5 md:order-3 md:gap-2.5">
               {isDirty && (
-                <span className="text-[11px] text-amber-400">Unsaved</span>
+                <span className="hidden text-[11px] text-amber-400 sm:inline">
+                  Unsaved
+                </span>
               )}
               <button
                 onClick={handleSave}
                 disabled={isSaving || (!isDirty && selectedWorkflowId !== null)}
-                className="flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-500 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800/80 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-500 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40 md:px-3"
               >
                 <Save className="h-3.5 w-3.5" />
-                {isSaving ? 'Saving...' : 'Save'}
+                <span>{isSaving ? 'Saving...' : 'Save'}</span>
               </button>
               <button
                 onClick={() => setShowExecuteModal(true)}
-                className="flex items-center gap-1.5 rounded-md bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm shadow-indigo-600/30 transition hover:bg-indigo-500"
+                className="flex items-center gap-1.5 rounded-md bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm shadow-indigo-600/30 transition hover:bg-indigo-500 md:px-3.5"
               >
                 <Play className="h-3.5 w-3.5 fill-current" />
-                Run
+                <span>Run</span>
               </button>
             </div>
           )}
@@ -672,6 +711,7 @@ export default function App() {
                   />
                   <Controls position="bottom-left" />
                   <MiniMap
+                    className="hidden sm:block"
                     position="bottom-right"
                     nodeColor="#334155"
                     maskColor="rgba(11, 15, 23, 0.75)"
@@ -679,7 +719,7 @@ export default function App() {
                 </ReactFlow>
 
                 {/* Top-left horizontal step palette bar */}
-                <div className="absolute top-4 left-4 z-10 flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-800 bg-[#111827]/95 p-1.5 shadow-xl backdrop-blur-xs">
+                <div className="absolute top-3 left-3 z-10 flex max-w-[calc(100%-1.5rem)] flex-nowrap items-center gap-1.5 overflow-x-auto rounded-xl border border-slate-800 bg-[#111827]/95 p-1.5 shadow-xl backdrop-blur-xs sm:top-4 sm:left-4 sm:max-w-[calc(100%-2rem)] sm:flex-wrap">
                   <span className="px-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                     Add
                   </span>

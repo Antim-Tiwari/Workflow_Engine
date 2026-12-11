@@ -148,7 +148,7 @@ export function StepInspector({
   };
 
   return (
-    <aside className="flex h-full w-88 shrink-0 flex-col border-l border-slate-800 bg-[#111827]">
+    <aside className="fixed inset-0 z-40 flex h-full w-full shrink-0 flex-col border-l border-slate-800 bg-[#111827] md:static md:z-auto md:w-88">
       <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
         <div>
           <h3 className="text-sm font-semibold text-slate-100">
