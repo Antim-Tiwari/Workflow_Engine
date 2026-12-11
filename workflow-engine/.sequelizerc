@@ -1,0 +1,9 @@
+const path = require('path');
+require('dotenv').config(); // Load environment variables from .env
+
+module.exports = {
+  'config': path.resolve('src', 'database', 'config', 'config.ts'),
+  'migrations-path': path.resolve('migrations'),
+  'models-path': path.resolve('src', 'database', 'models'),
+  'seeders-path': path.resolve('src', 'database', 'seeders')
+};
