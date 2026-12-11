@@ -1,9 +1,6 @@
 import { Injectable, BadRequestException, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
-import * as nodemailer from 'nodemailer';
-import type { Transporter } from 'nodemailer';
-import type SMTPTransport from 'nodemailer/lib/smtp-transport';
 import { WorkflowSteps } from '../models/workflow-step-model';
 import { WorkFlowStepsType } from 'src/constant';
 import { HttpStepError } from '../errors/http-step.error';
@@ -23,8 +20,6 @@ export type FunctionStepHandler = (
 @Injectable()
 export class StepExecutorService {
   private readonly functionHandlers = new Map<string, FunctionStepHandler>();
-  private smtpTransporter: Transporter<SMTPTransport.SentMessageInfo> | null =
-    null;
 
   constructor(@Optional() private readonly configService?: ConfigService) {
     this.registerDefaultHandlers();
@@ -352,73 +347,19 @@ export class StepExecutorService {
         : undefined;
   }
 
-  private getSmtpTransporter(): Transporter<SMTPTransport.SentMessageInfo> {
-    if (this.smtpTransporter) {
-      return this.smtpTransporter;
-    }
-
-    const host = this.getConfigValue('SMTP_HOST')?.trim();
-    if (!host) {
-      throw new BadRequestException(
-        'SMTP_HOST is not configured for email step execution',
-      );
-    }
-
-    const portRaw = this.getConfigValue('SMTP_PORT');
-    const port = portRaw ? Number(portRaw) : 587;
-    if (Number.isNaN(port) || port <= 0) {
-      throw new BadRequestException(`Invalid SMTP_PORT value: ${portRaw}`);
-    }
-
-    const secureRaw = this.getConfigValue('SMTP_SECURE');
-    const secure =
-      secureRaw !== undefined
-        ? secureRaw.toLowerCase() === 'true'
-        : port === 465;
-
-    const user = this.getConfigValue('SMTP_USER')?.trim();
-    const pass = this.getConfigValue('SMTP_PASS');
-
-    this.smtpTransporter = nodemailer.createTransport({
-      host,
-      port,
-      secure,
-      ...(user && pass ? { auth: { user, pass } } : {}),
-    });
-
-    return this.smtpTransporter;
-  }
-
-  private isTransientSmtpError(error: unknown): boolean {
-    if (!error || typeof error !== 'object') {
-      return false;
-    }
-    const err = error as { code?: string; responseCode?: number };
-    const transientCodes = new Set([
-      'ECONNREFUSED',
-      'ECONNRESET',
-      'ETIMEDOUT',
-      'ESOCKET',
-      'ENOTFOUND',
-      'EHOSTUNREACH',
-      'EPIPE',
-    ]);
-    if (err.code && transientCodes.has(err.code)) {
-      return true;
-    }
-    return (
-      typeof err.responseCode === 'number' &&
-      err.responseCode >= 400 &&
-      err.responseCode < 500
-    );
-  }
-
   private async executeEmail(
     config: Record<string, unknown> | null,
     idempotencyKey?: string,
   ): Promise<Record<string, unknown>> {
     if (!config) {
       throw new BadRequestException('Email step configuration is missing');
+    }
+
+    const apiKey = this.getConfigValue('RESEND_API_KEY')?.trim();
+    if (!apiKey) {
+      throw new BadRequestException(
+        'RESEND_API_KEY is not configured for email step execution',
+      );
     }
 
     const to = config.to;
@@ -437,48 +378,84 @@ export class StepExecutorService {
     }
 
     const from =
-      this.getConfigValue('SMTP_USER')?.trim() || 'noreply@localhost';
+      (typeof config.from === 'string' && config.from.trim()) ||
+      this.getConfigValue('RESEND_FROM')?.trim() ||
+      'onboarding@resend.dev';
 
     const text =
       typeof config.text === 'string' && config.text.trim()
         ? config.text
         : subject;
 
-    const transporter = this.getSmtpTransporter();
+    const recipients = Array.isArray(to)
+      ? to.map((item) => String(item).trim())
+      : [String(to).trim()];
 
+    const payload: Record<string, unknown> = {
+      from,
+      to: recipients,
+      subject,
+      text,
+      ...(typeof config.html === 'string' && config.html.trim()
+        ? { html: config.html }
+        : {}),
+    };
+
+    let response: Response;
     try {
-      const info = await transporter.sendMail({
-        from,
-        to,
-        subject,
-        text,
-        ...(idempotencyKey
-          ? { headers: { 'X-Idempotency-Key': idempotencyKey } }
-          : {}),
+      response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+          ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(15000),
       });
-
-      console.log(
-        `📧 Sent email via SMTP to ${Array.isArray(to) ? to.join(', ') : to}: ${subject} (messageId: ${info.messageId})${idempotencyKey ? ` [Idempotency-Key: ${idempotencyKey}]` : ''}`,
-      );
-
-      return {
-        success: true,
-        message: 'Email sent successfully via SMTP',
-        from,
-        to,
-        subject,
-        messageId: info.messageId,
-        accepted: info.accepted,
-        rejected: info.rejected,
-        idempotencyKey,
-      };
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
-      if (this.isTransientSmtpError(error)) {
-        throw new NetworkStepError(`SMTP email failed: ${message}`);
-      }
-      throw new Error(`SMTP email failed: ${message}`);
+      throw new NetworkStepError(`Resend email request failed: ${message}`);
     }
+
+    const rawBody = await response.text();
+    let parsedBody: Record<string, unknown> | null = null;
+    if (rawBody) {
+      try {
+        parsedBody = JSON.parse(rawBody) as Record<string, unknown>;
+      } catch {
+        parsedBody = null;
+      }
+    }
+
+    if (!response.ok) {
+      const errorDetail =
+        (typeof parsedBody?.message === 'string' && parsedBody.message) ||
+        rawBody ||
+        response.statusText;
+      const message = `Resend email failed (${response.status}): ${errorDetail}`;
+      if (response.status === 429) {
+        throw new NetworkStepError(message);
+      }
+      throw new HttpStepError(message, response.status);
+    }
+
+    const messageId =
+      typeof parsedBody?.id === 'string' ? parsedBody.id : undefined;
+
+    console.log(
+      `📧 Sent email via Resend to ${recipients.join(', ')}: ${subject} (id: ${messageId ?? 'unknown'})${idempotencyKey ? ` [Idempotency-Key: ${idempotencyKey}]` : ''}`,
+    );
+
+    return {
+      success: true,
+      message: 'Email sent successfully via Resend',
+      from,
+      to: recipients,
+      subject,
+      messageId,
+      idempotencyKey,
+    };
   }
 
   private async executeHTTP(

@@ -10,7 +10,7 @@
   - `REDIS_HOST`, `REDIS_PORT`
 - **Server & Notifications**:
   - `PORT` (default `3000`)
-  - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` (optional: `SMTP_SECURE`)
+  - `RESEND_API_KEY`, `RESEND_FROM` (for `EMAIL` steps; `RESEND_FROM` defaults to `onboarding@resend.dev`)
   - `DISCORD_WEBHOOK_URL` (optional default webhook for `DISCORD` steps)
 
 ## 2. Database Migrations (Neon DB)
