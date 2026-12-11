@@ -12,6 +12,7 @@
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
+    "start:migrate:prod": "npm run migration:run && npm run start:prod",
     "sequelize": "ts-node -r tsconfig-paths/register ./node_modules/sequelize-cli/lib/sequelize",
     "migration:create": "npm run sequelize -- migration:generate",
     "migration:run": "npm run sequelize -- db:migrate",
